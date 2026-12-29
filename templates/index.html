@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A modern Flask calculator">
+  <title>Flask Calculator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="calculator-card" aria-label="Calculator">
+    <header>
+      <p class="eyebrow">Flask · Python</p>
+      <h1>Calculator</h1>
+    </header>
+
+    <section class="display" aria-live="polite">
+      <div id="expression" class="expression">0</div>
+      <div id="result" class="result">Ready</div>
+    </section>
+
+    <section class="keypad" aria-label="Calculator buttons">
+      <button class="clear" data-action="clear" aria-label="Clear">C</button>
+      <button class="backspace" data-action="backspace" aria-label="Backspace">⌫</button>
+      <button class="operator" data-value="(">(</button>
+      <button class="operator" data-value=")">)</button>
+      <button class="number" data-value="7">7</button>
+      <button class="number" data-value="8">8</button>
+      <button class="number" data-value="9">9</button>
+      <button class="operator" data-value="%">%</button>
+      <button class="operator" data-value="/">÷</button>
+
+      <button class="number" data-value="4">4</button>
+      <button class="number" data-value="5">5</button>
+      <button class="number" data-value="6">6</button>
+      <button class="operator" data-value="*">×</button>
+      <button class="operator" data-value="-">−</button>
+
+      <button class="number" data-value="1">1</button>
+      <button class="number" data-value="2">2</button>
+      <button class="number" data-value="3">3</button>
+      <button class="operator wide" data-value="+">+</button>
+
+      <button class="number zero" data-value="0">0</button>
+      <button class="number" data-value=".">.</button>
+      <button class="equals wide" data-action="equals">=</button>
+    </section>
+  </main>
+
+  <script>
+    const expressionDisplay = document.getElementById("expression");
+    const resultDisplay = document.getElementById("result");
+    let expression = "";
+    let justCalculated = false;
+
+    function updateDisplay() {
+      expressionDisplay.textContent = expression || "0";
+    }
+
+    function append(value) {
+      if (justCalculated && /[0-9.(]/.test(value)) expression = "";
+      justCalculated = false;
+      expression += value;
+      updateDisplay();
+      resultDisplay.textContent = "Ready";
+    }
+
+    function clearAll() {
+      expression = "";
+      justCalculated = false;
+      updateDisplay();
+      resultDisplay.textContent = "Ready";
+    }
+
+    function backspace() {
+      expression = expression.slice(0, -1);
+      justCalculated = false;
+      updateDisplay();
+      resultDisplay.textContent = "Ready";
+    }
+
+    async function calculate() {
+      if (!expression.trim()) return;
+      const source = expression;
+      resultDisplay.textContent = "Calculating…";
+      try {
+        const response = await fetch("/calculate", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({expression: source})
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Calculation failed");
+        resultDisplay.textContent = `${source} = ${data.result}`;
+        expression = data.result;
+        justCalculated = true;
+        updateDisplay();
+      } catch (error) {
+        resultDisplay.textContent = error.message;
+      }
+    }
+
+    document.querySelectorAll("[data-value]").forEach(button => {
+      button.addEventListener("click", () => append(button.dataset.value));
+    });
+    document.querySelectorAll("[data-action='clear']").forEach(button =>
+      button.addEventListener("click", clearAll)
+    );
+    document.querySelectorAll("[data-action='backspace']").forEach(button =>
+      button.addEventListener("click", backspace)
+    );
+    document.querySelectorAll("[data-action='equals']").forEach(button =>
+      button.addEventListener("click", calculate)
+    );
+
+    document.addEventListener("keydown", event => {
+      if (/^[0-9.+\-*/()%xX]$/.test(event.key)) {
+        event.preventDefault();
+        append(event.key.toLowerCase() === "x" ? "*" : event.key);
+      } else if (event.key === "Enter" || event.key === "=") {
+        event.preventDefault();
+        calculate();
+      } else if (event.key === "Backspace") {
+        event.preventDefault();
+        backspace();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        clearAll();
+      }
+    });
+  </script>
+</body>
+</html>
